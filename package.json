@@ -1,6 +1,6 @@
 {
   "name": "spielerplus2nds-api",
-  "version": "0.0.1",
+  "version": "1.0.1",
   "description": "",
   "author": "",
   "private": true,
@@ -21,43 +21,45 @@
     "maint:update": "ncu -u -t minor && npm install && npm audit fix && npm install"
   },
   "dependencies": {
-    "@nestjs/common": "^11.2.3",
-    "@nestjs/core": "^11.2.3",
-    "@nestjs/platform-express": "^11.2.3",
+    "@nestjs/common": "^11.2.14",
+    "@nestjs/core": "^11.2.14",
+    "@nestjs/platform-express": "^11.2.14",
     "@types/fs-extra": "^11.0.4",
     "chokidar": "^4.0.3",
-    "fs-extra": "^11.4.0",
+    "fs-extra": "^11.4.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3.3.6",
+    "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^9.39.5",
     "@nestjs/cli": "^11.0.24",
     "@nestjs/schematics": "^11.1.0",
-    "@nestjs/testing": "^11.2.3",
+    "@nestjs/testing": "^11.2.14",
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
-    "@types/node": "^24.13.3",
+    "@types/node": "^24.19.5",
     "@types/supertest": "^7.2.1",
     "eslint": "^9.39.5",
-    "eslint-config-prettier": "^10.1.8",
-    "eslint-plugin-prettier": "^5.5.6",
-    "globals": "^17.11.0",
-    "jest": "^30.5.0",
-    "prettier": "^3.9.6",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-prettier": "^5.5.7",
+    "globals": "^17.15.0",
+    "jest": "^30.5.2",
+    "prettier": "^3.10.3",
     "source-map-support": "^0.5.21",
-    "supertest": "^7.2.2",
-    "ts-jest": "^29.4.12",
+    "supertest": "^7.3.2",
+    "ts-jest": "^29.4.15",
     "ts-loader": "^9.6.2",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.68.0"
+    "typescript-eslint": "^8.76.0"
   },
   "overrides": {
     "multer": "^2.1.1",
-    "js-yaml": "^4.2.0"
+    "js-yaml": "^4.2.0",
+    "minimatch": "^11.0.18",
+    "glob": "^15.0.8"
   },
   "jest": {
     "moduleFileExtensions": [
