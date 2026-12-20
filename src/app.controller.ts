@@ -26,6 +26,14 @@ export class AppController {
     return this.appService.listDownloads(season);
   }
 
+  @Get('roster-warnings')
+  getRosterWarnings(
+    @Query('season') season?: string,
+    @Query('team') team?: string,
+  ) {
+    return this.appService.listRosterWarnings(season, team);
+  }
+
   @Get('wildcards')
   getWildcards(
     @Query('season') season?: string,

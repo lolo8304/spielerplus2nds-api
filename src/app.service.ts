@@ -5,6 +5,11 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 import { Subject } from 'rxjs';
+import {
+  findMissingRosterTrainers,
+  MissingRosterTrainer,
+  rosterPersonFromRow,
+} from './roster-warnings';
 import { watch, FSWatcher } from 'chokidar';
 import * as fs from 'fs-extra';
 import * as path from 'node:path';
@@ -452,8 +457,121 @@ export class AppService implements OnModuleInit, OnModuleDestroy {
       trainers: {
         missing: await this.parseMissingTrainers(seasonFolder, runOutput),
       },
+      rosterWarnings: await this.listRosterWarnings(season, targetFolder?.team),
       conflicts: this.parseTrainerConflicts(runOutput),
     };
+  }
+
+  /** Read-only audit; source attendance is checked even if generation skips it. */
+  async listRosterWarnings(
+    season = DEFAULT_SEASON,
+    selectedTeam?: string,
+  ): Promise<MissingRosterTrainer[]> {
+    this.assertSeason(season);
+    if (selectedTeam && !(TEAMS as readonly string[]).includes(selectedTeam)) {
+      throw new BadRequestException('Unknown team.');
+    }
+    const seasonFolder = path.join(DATA_FOLDER, season);
+    const teams = await Promise.all(
+      TEAMS.map(async (team) => {
+        const config = await this.readTeamConfig(season, team);
+        const subteams = this.getConfiguredSubteams(config);
+        const rosterTeams = subteams.length ? subteams : [team];
+        const rosters = await Promise.all(
+          rosterTeams.map(async (rosterTeam) => {
+            const folder = subteams.length
+              ? path.join(seasonFolder, team, rosterTeam)
+              : path.join(seasonFolder, team);
+            const files = (
+              await fs.readdir(folder).catch((): string[] => [])
+            ).filter((file) => !file.startsWith('~$'));
+            const trainerFile = this.findLatestFile(
+              folder,
+              files,
+              /Leiter.*\.xlsx$/i,
+            );
+            const playerFile = this.findLatestFile(
+              folder,
+              files,
+              /Teilnehmende.*\.csv$/i,
+            );
+            const trainerRows = trainerFile
+              ? await this.readXlsxRows(trainerFile)
+              : [];
+            const playerRows = playerFile
+              ? await this.readRosterCsv(playerFile)
+              : [];
+            const trainers = trainerRows
+              .map(rosterPersonFromRow)
+              .filter((person) => person.personNumber && person.name);
+            return {
+              team: rosterTeam,
+              trainers,
+              persons: [...trainers, ...playerRows.map(rosterPersonFromRow)],
+            };
+          }),
+        );
+        return { team, rosters };
+      }),
+    );
+    const knownTrainers = teams.flatMap((team) =>
+      team.rosters.flatMap((roster) => roster.trainers),
+    );
+    const certificationsFile = path.join(
+      seasonFolder,
+      'nds+certifications.xlsx',
+    );
+    if (await fs.pathExists(certificationsFile)) {
+      const rows = await this.readXlsxRows(certificationsFile);
+      knownTrainers.push(
+        ...rows
+          .filter((row) => row.personenNummer && row.user_name)
+          .map((row) => ({
+            personNumber: row.personenNummer.trim(),
+            name: row.user_name.trim(),
+          })),
+      );
+    }
+    const warnings = await Promise.all(
+      teams
+        .filter((team) => !selectedTeam || team.team === selectedTeam)
+        .map(async ({ team, rosters }) => {
+          const folder = path.join(seasonFolder, team);
+          const files = await fs.readdir(folder).catch((): string[] => []);
+          const statistics = (
+            await Promise.all(
+              files
+                .filter((file) => /^statistics-.*\.csv$/i.test(file))
+                .map((file) => this.readRosterCsv(path.join(folder, file))),
+            )
+          ).flat();
+          return findMissingRosterTrainers(
+            team,
+            rosters,
+            knownTrainers,
+            statistics,
+          );
+        }),
+    );
+    return warnings.flat();
+  }
+
+  private async readRosterCsv(
+    filePath: string,
+  ): Promise<Record<string, string>[]> {
+    const content = await fs.readFile(filePath, 'utf8');
+    const [headerLine, ...lines] = content
+      .replace(/^\uFEFF/, '')
+      .split(/\r?\n/)
+      .filter((line) => line.trim());
+    if (!headerLine) return [];
+    const headers = this.parseCsvLine(headerLine);
+    return lines.map((line) => {
+      const values = this.parseCsvLine(line);
+      return Object.fromEntries(
+        headers.map((header, index) => [header, values[index] ?? '']),
+      );
+    });
   }
 
   private async getTeamStatus(
